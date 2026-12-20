@@ -1,0 +1,38 @@
+name: Re-render
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        required: true
+        type: string
+      recap:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rerender
+  cancel-in-progress: false
+
+jobs:
+  rerender:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Re-render
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB: ${{ inputs.job }}
+          RECAP: ${{ inputs.recap }}
+        run: |
+          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID \
+            ghcr.io/malvisanochie1/recapsom-engine:latest rerender --job "$JOB" --recap "$RECAP"
