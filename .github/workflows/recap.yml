@@ -13,6 +13,18 @@ on:
       minutes:
         default: "10"
         type: string
+      voice:
+        default: ""
+        type: string
+      language:
+        default: ""
+        type: string
+      captions:
+        default: ""
+        type: string
+      speed:
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -35,12 +47,25 @@ jobs:
           B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
           JOB: ${{ inputs.job }}
           RECAPS: ${{ inputs.recaps }}
           MINUTES: ${{ inputs.minutes }}
+          VOICE: ${{ inputs.voice }}
+          LANGUAGE: ${{ inputs.language }}
+          CAPTIONS: ${{ inputs.captions }}
+          SPEED: ${{ inputs.speed }}
         run: |
           set +e
-          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID ghcr.io/malvisanochie1/recapsom-engine:latest run --job "$JOB" --recaps "$RECAPS" --minutes "$MINUTES" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
+          # Blank choices keep what the job itself asked for.
+          choices=()
+          if [ -n "$VOICE" ]; then choices+=(--voice "$VOICE"); fi
+          if [ -n "$LANGUAGE" ]; then choices+=(--language "$LANGUAGE"); fi
+          if [ -n "$CAPTIONS" ]; then choices+=(--captions "$CAPTIONS"); fi
+          if [ -n "$SPEED" ]; then choices+=(--speed "$SPEED"); fi
+          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TMDB_TOKEN ghcr.io/malvisanochie1/recapsom-engine:latest run --job "$JOB" --recaps "$RECAPS" --minutes "$MINUTES" "${choices[@]}" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
           code=${PIPESTATUS[0]}
           if [ "$code" = "1" ]; then
             curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
@@ -58,6 +83,9 @@ jobs:
           B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
           REPORT_TOKEN: ${{ secrets.RECAPSOM_REPORT_TOKEN }}
           SOURCE: ${{ github.workflow }}
           JOB: ${{ inputs.job }}
@@ -66,7 +94,7 @@ jobs:
         run: |
           [ -n "$REPORT_TOKEN" ] && [ -n "$URL" ] || exit 0
           log=$(tail -n 60 "$RUNNER_TEMP/recapsom.log" 2>/dev/null || true)
-          for value in "$GROQ_API_KEY" "$GEMINI_API_KEY" "$B2_KEY_ID" "$B2_APP_KEY" "$B2_BUCKET_NAME" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID"; do
+          for value in "$GROQ_API_KEY" "$GEMINI_API_KEY" "$B2_KEY_ID" "$B2_APP_KEY" "$B2_BUCKET_NAME" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$TELEGRAM_API_ID" "$TELEGRAM_API_HASH" "$TMDB_TOKEN"; do
             if [ ${#value} -ge 6 ]; then log=${log//"$value"/[key]}; fi
           done
           reason=$( (grep -o 'title=recapsom::.*' <<<"$log" || true) | tail -n 1 | sed 's/^title=recapsom:://')
