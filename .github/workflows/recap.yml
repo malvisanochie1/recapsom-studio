@@ -38,6 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - name: Keep the recap's number private
+        run: |
+          job=$(jq -r .inputs.job "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$job"
+          echo "::add-mask::${job#*:}"
       - name: Make recaps
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -65,7 +70,7 @@ jobs:
           if [ -n "$LANGUAGE" ]; then choices+=(--language "$LANGUAGE"); fi
           if [ -n "$CAPTIONS" ]; then choices+=(--captions "$CAPTIONS"); fi
           if [ -n "$SPEED" ]; then choices+=(--speed "$SPEED"); fi
-          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TMDB_TOKEN ghcr.io/malvisanochie1/recapsom-engine:latest run --job "$JOB" --recaps "$RECAPS" --minutes "$MINUTES" "${choices[@]}" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
+          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TMDB_TOKEN ghcr.io/malvisanochie1/recapsom-engine:trial run --job "$JOB" --recaps "$RECAPS" --minutes "$MINUTES" "${choices[@]}" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
           code=${PIPESTATUS[0]}
           if [ "$code" = "1" ]; then
             curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
