@@ -22,6 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      - name: Keep the recap's number private
+        run: |
+          job=$(jq -r .inputs.job "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$job"
+          echo "::add-mask::${job#*:}"
       - name: Re-render
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -37,7 +42,8 @@ jobs:
           JOB: ${{ inputs.job }}
           RECAP: ${{ inputs.recap }}
         run: |
-          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TMDB_TOKEN ghcr.io/malvisanochie1/recapsom-engine:latest rerender --job "$JOB" --recap "$RECAP" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
+          set -o pipefail
+          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TMDB_TOKEN ghcr.io/malvisanochie1/recapsom-engine:trial rerender --job "$JOB" --recap "$RECAP" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
       - name: Tell Recapsom
         if: failure() || cancelled()
         env:
