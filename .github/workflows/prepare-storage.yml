@@ -16,7 +16,7 @@ jobs:
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
           B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
-          ORIGIN: https://recapsom.expo.app
+          ORIGINS: '["https://recapsom.expo.app","https://recapsom--trial.expo.app"]'
         run: |
           set -euo pipefail
           # Each stop names its reason in a "recapsom" note, so the app can tell the person what to fix.
@@ -26,7 +26,7 @@ jobs:
           token=$(jq -r .authorizationToken <<<"$auth"); echo "::add-mask::$token"
           api=$(jq -r .apiInfo.storageApi.apiUrl <<<"$auth"); account=$(jq -r .accountId <<<"$auth")
           b2() { curl -sS -H "Authorization: $token" -H "Content-Type: application/json" -d "$2" "$api/b2api/v3/$1"; }
-          cors=$(jq -nc --arg o "$ORIGIN" '[{corsRuleName:"recapsomWebApp",allowedOrigins:[$o],
+          cors=$(jq -nc --argjson o "$ORIGINS" '[{corsRuleName:"recapsomWebApp",allowedOrigins:$o,
             allowedOperations:["s3_get","s3_head","s3_put","s3_post","s3_delete"],allowedHeaders:["*"],
             exposeHeaders:["ETag"],maxAgeSeconds:3600}]')
           keep='[{"fileNamePrefix":"","daysFromHidingToDeleting":1,"daysFromUploadingToHiding":null}]'
