@@ -2,16 +2,25 @@ name: Free up storage
 
 on:
   workflow_dispatch:
+    inputs:
+      everything:
+        description: Also delete videos that are only in storage
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: free-storage
+  cancel-in-progress: false
+
 jobs:
   free:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Delete finished videos and leftovers
+      - name: Clear videos already sent to Telegram, and leftovers
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -23,8 +32,10 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          EVERYTHING: ${{ inputs.everything && '--everything' || '' }}
         run: |
-          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TMDB_TOKEN ghcr.io/malvisanochie1/recapsom-engine:latest free-storage 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
+          set -o pipefail
+          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e TMDB_TOKEN ghcr.io/malvisanochie1/recapsom-engine:trial free-storage $EVERYTHING 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
       - name: Tell Recapsom
         if: failure() || cancelled()
         env:
