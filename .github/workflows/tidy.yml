@@ -1,0 +1,68 @@
+name: Tidy storage
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recap
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Delete what is a week old
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          RECAPSOM_REPORT_TOKEN: ${{ secrets.RECAPSOM_REPORT_TOKEN }}
+          RECAPSOM_DOOR_URL: https://jyoulgxsqswzlxpbnxqx.supabase.co/functions/v1/door-trial
+        run: |
+          set -o pipefail
+          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e RECAPSOM_REPORT_TOKEN -e RECAPSOM_DOOR_URL -e GITHUB_ACTIONS ghcr.io/malvisanochie1/recapsom-engine:trial tidy 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
+      - name: Tell Recapsom
+        if: failure() || cancelled()
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          RECAPSOM_REPORT_TOKEN: ${{ secrets.RECAPSOM_REPORT_TOKEN }}
+          RECAPSOM_DOOR_URL: https://jyoulgxsqswzlxpbnxqx.supabase.co/functions/v1/door-trial
+          HOW: ${{ job.status }}
+          SOURCE: ${{ github.workflow }}
+          JOB: ${{ inputs.job }}
+          RUN: ${{ github.run_id }}
+          URL: https://jyoulgxsqswzlxpbnxqx.supabase.co/functions/v1/report
+        run: |
+          [ -n "$RECAPSOM_REPORT_TOKEN" ] && [ -n "$URL" ] || exit 0
+          log=$(tail -n 60 "$RUNNER_TEMP/recapsom.log" 2>/dev/null || true)
+          for value in "$GROQ_API_KEY" "$GEMINI_API_KEY" "$B2_KEY_ID" "$B2_APP_KEY" "$B2_BUCKET_NAME" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$TELEGRAM_API_ID" "$TELEGRAM_API_HASH" "$RECAPSOM_REPORT_TOKEN"; do
+            if [ ${#value} -ge 6 ]; then log=${log//"$value"/[key]}; fi
+          done
+          reason=$( (grep -o 'title=recapsom::.*' <<<"$log" || true) | tail -n 1 | sed 's/^title=recapsom:://')
+          if [ -z "$reason" ] && [ "$HOW" = "cancelled" ]; then
+            reason="Stopped by the person, or it ran out of GitHub's time. Nothing broke."
+          fi
+          jq -nc --arg token "$RECAPSOM_REPORT_TOKEN" --arg source "$SOURCE" --arg job "$JOB" --arg reason "$reason" \
+            --arg log "$log" --arg run "$RUN" '{token:$token,source:$source,job:$job,reason:$reason,log:$log,run:$run}' \
+            | curl -sS -m 20 -o /dev/null -X POST -H "Content-Type: application/json" --data @- "$URL" || true
