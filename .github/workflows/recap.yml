@@ -62,7 +62,7 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
           RECAPSOM_REPORT_TOKEN: ${{ secrets.RECAPSOM_REPORT_TOKEN }}
-          RECAPSOM_DOOR_URL: https://jyoulgxsqswzlxpbnxqx.supabase.co/functions/v1/door-trial
+          RECAPSOM_DOOR_URL: https://jyoulgxsqswzlxpbnxqx.supabase.co/functions/v1/door
           JOB: ${{ inputs.job }}
           RECAPS: ${{ inputs.recaps }}
           MINUTES: ${{ inputs.minutes }}
@@ -79,7 +79,7 @@ jobs:
           if [ -n "$LANGUAGE" ]; then choices+=(--language "$LANGUAGE"); fi
           if [ -n "$CAPTIONS" ]; then choices+=(--captions "$CAPTIONS"); fi
           if [ -n "$SPEED" ]; then choices+=(--speed "$SPEED"); fi
-          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e RECAPSOM_REPORT_TOKEN -e RECAPSOM_DOOR_URL -e GITHUB_ACTIONS -e RECAPSOM_MOVIES=/movies -v "$PWD/movies:/movies" ghcr.io/malvisanochie1/recapsom-engine:trial run --job "$JOB" --recaps "$RECAPS" --minutes "$MINUTES" "${choices[@]}" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
+          docker run --rm -e GROQ_API_KEY -e GEMINI_API_KEY -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e TELEGRAM_BOT_TOKEN -e TELEGRAM_CHAT_ID -e TELEGRAM_API_ID -e TELEGRAM_API_HASH -e RECAPSOM_REPORT_TOKEN -e RECAPSOM_DOOR_URL -e GITHUB_ACTIONS -e RECAPSOM_MOVIES=/movies -v "$PWD/movies:/movies" ghcr.io/malvisanochie1/recapsom-engine:latest run --job "$JOB" --recaps "$RECAPS" --minutes "$MINUTES" "${choices[@]}" 2>&1 | tee -a "$RUNNER_TEMP/recapsom.log"
           code=${PIPESTATUS[0]}
           if [ "$code" = "1" ] && [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
@@ -106,7 +106,7 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
           RECAPSOM_REPORT_TOKEN: ${{ secrets.RECAPSOM_REPORT_TOKEN }}
-          RECAPSOM_DOOR_URL: https://jyoulgxsqswzlxpbnxqx.supabase.co/functions/v1/door-trial
+          RECAPSOM_DOOR_URL: https://jyoulgxsqswzlxpbnxqx.supabase.co/functions/v1/door
           HOW: ${{ job.status }}
           SOURCE: ${{ github.workflow }}
           JOB: ${{ inputs.job }}
