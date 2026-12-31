@@ -1,0 +1,38 @@
+name: Storage check
+
+# Prepares one 3-minute recap from a movie already in storage, the way the app does. Prints nothing about it.
+on:
+  push:
+    branches: [storage-check]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Prepare
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APP_KEY: ${{ secrets.B2_APP_KEY }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          FROM: QQ1cWS9qzlHfW1pKj5tsdkMh
+          NEW: sTkxoK1t9jTNvFEMx8TzR3qk
+        run: |
+          cat > prepare.py <<'PY'
+          import os, time
+          from recapsom.clients.b2 import B2Client
+
+          storage = B2Client(os.environ["B2_KEY_ID"], os.environ["B2_APP_KEY"], os.environ["B2_BUCKET_NAME"])
+          job = storage.get_json(f"jobs/{os.environ['FROM']}/job.json")
+          for key in ("revoiceOf", "movieOf", "created", "formats"):
+              job.pop(key, None)
+          job.update(recaps=1, minutes=3, created=int(time.time() * 1000))
+          storage.put_json(f"jobs/{os.environ['NEW']}/job.json", job)
+          storage.put_json(f"jobs/{os.environ['NEW']}/status.json", {"stage": "queued", "updated": int(time.time())})
+          print("RESULT prepared", job["source"]["type"], sorted(job))
+          PY
+          docker run --rm -e B2_KEY_ID -e B2_APP_KEY -e B2_BUCKET_NAME -e FROM -e NEW -v "$PWD/prepare.py:/prepare.py:ro" \
+            --entrypoint python ghcr.io/malvisanochie1/recapsom-engine:trial /prepare.py
